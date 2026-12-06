@@ -1,0 +1,5 @@
+vendor/elk/ is @mermaid-js/layout-elk 1.0.2, unmodified (only the files it loads; no source maps).
+- @mermaid-js/layout-elk: MIT, see LICENSE in this folder.
+- It bundles elkjs (Eclipse Layout Kernel, https://github.com/kieler/elkjs) in
+  chunks/mermaid-layout-elk.esm.min/elk-*.mjs, licensed under the Eclipse Public License 2.0
+  (https://www.eclipse.org/legal/epl-2.0/).

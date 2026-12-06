@@ -1,0 +1,28 @@
+[ACTIVITY] 訂單流程
+
+[ACTOR] buyer    -> {specs/actors/buyer.md}
+[ACTOR] platform -> {specs/actors/platform.md}
+[ACTOR] seller   -> {specs/actors/seller.md}
+
+[INITIAL]
+
+[STEP:1] @buyer    {features/order/瀏覽商品並加入購物車.feature}
+[STEP:2] @buyer    {features/order/進入結帳頁面.feature}
+[STEP:3] @buyer    選擇付款方式 {features/order/選擇付款方式並確認.feature}
+[STEP:4] @platform {features/order/處理金流交易.feature}
+[DECISION:4a] 付款成功？
+  [BRANCH:4a:是]        @platform {features/order/建立訂單.feature}
+  [BRANCH:4a:否 -> 3]   @buyer    {features/order/顯示付款失敗請重試.feature} # CiC(BDY): 重試次數有沒有上限？
+[MERGE:4a]
+
+[STEP:5] @platform {features/order/通知買家與賣家.feature}
+[FORK:5a]
+  [PARALLEL:5a] @buyer   {features/order/發送訂單確認通知.feature}
+  [PARALLEL:5a] @seller  {features/order/接收出貨通知.feature}
+    [STEP:5ab] @seller   {features/order/準備商品並出貨.feature}
+    [STEP:5ab] @platform {features/order/更新物流追蹤資訊.feature}
+[JOIN:5a]
+
+[STEP:6] @buyer    {features/order/確認收貨.feature}
+[STEP:7] @platform {features/order/訂單完成結算貨款.feature}
+[FINAL]

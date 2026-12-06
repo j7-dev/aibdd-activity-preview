@@ -1,0 +1,29 @@
+# 會員登入流程
+
+[ACTOR] Member {specs/actors/Member.md}
+[ACTOR] MailService {specs/actors/MailService.md}
+
+# ─── 主線：登入 ───
+STEP:1 @Member 開啟登入頁 {features/auth/login.feature}
+STEP:2 @Member 輸入 email + password 並送出 {features/auth/login.feature}
+DECISION:2a
+  -> 帳密正確 -> STEP:3
+  -> 帳密錯誤或被限流 -> STEP:4
+STEP:3 系統簽發 session，導向首頁 {features/auth/login.feature}
+STEP:4 系統回傳 401（或 429） {features/auth/login.feature}
+
+# ─── 分線：忘記密碼 ───
+STEP:5 @Member 申請重設密碼連結 {features/auth/forgot-password.feature}
+STEP:6 @MailService 寄出重設信 {features/auth/forgot-password.feature}  # CiC(ASM): 假設連結 30 分鐘內有效
+STEP:7 @Member 開啟連結設定新密碼 {features/auth/reset-password.feature}
+DECISION:7a
+  -> token 有效 -> STEP:8
+  -> token 失效 -> STEP:9
+STEP:8 系統更新密碼並導回登入頁 {features/auth/reset-password.feature}
+STEP:9 系統回傳 400 連結已失效 {features/auth/reset-password.feature}
+
+# ─── 登入後 ───
+STEP:10 @Member 取得身分 GET /api/me {features/auth/get-me.feature}
+DECISION:10a
+  -> role=admin -> 顯示管理介面
+  -> role=member -> 顯示會員首頁

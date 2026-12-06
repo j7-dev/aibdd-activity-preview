@@ -25,7 +25,7 @@ let dbOpening: Promise<IDBDatabase | undefined> | undefined
 function db(): Promise<IDBDatabase | undefined> {
   dbOpening ??= new Promise((resolve) => {
     try {
-      const req = indexedDB.open('activity-preview', 1)
+      const req = indexedDB.open('aibdd-activity-preview', 1)
       req.onupgradeneeded = () => req.result.createObjectStore('speech')
       req.onsuccess = () => resolve(req.result)
       req.onerror = () => resolve(undefined)

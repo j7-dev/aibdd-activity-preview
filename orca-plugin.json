@@ -1,8 +1,8 @@
 {
   "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
   "manifestVersion": 2,
-  "id": "activity-preview",
-  "name": "Activity Preview",
+  "id": "aibdd-activity-preview",
+  "name": "AIBDD Activity Preview",
   "version": "0.3.0",
   "description": "Shows AIBDD .activity files as a readable step flow diagram, and plays the flow step by step like a narrated video: plain-language lines from your own Claude Code or Codex, read aloud.",
   "engines": {

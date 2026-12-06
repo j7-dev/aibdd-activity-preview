@@ -170,7 +170,7 @@ function alive(pid: number | undefined): boolean {
  */
 async function storyJob(orca: OrcaWorkerApi, input: { key: string; prompt: string; ids: string[]; fresh?: boolean }): Promise<{ status: 'running' | 'done' }> {
   if (!/^[0-9a-f]{8,64}$/.test(input.key)) throw Object.assign(new Error('bad key'), { code: 'invalid_params' })
-  const dir = join(tmpdir(), 'activity-preview-story', input.key)
+  const dir = join(tmpdir(), 'aibdd-activity-preview-story', input.key)
   const file = (name: string) => join(dir, name)
   const read = (name: string) => readFile(file(name), 'utf8').catch(() => '')
   if (input.fresh) {

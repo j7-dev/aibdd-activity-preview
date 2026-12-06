@@ -1,4 +1,4 @@
-# Activity Preview
+# AIBDD Activity Preview
 
 Orca custom editor that shows AIBDD `.activity` files as a readable step flow diagram.
 Open a `.activity` file in Orca and switch to the **Activity Flow** tab next to Source.
@@ -110,10 +110,10 @@ runs when `globalThis` is missing and so never runs in the frame.
 ## Develop
 
 ```sh
-orca plugin test plugins/activity-preview --json
-orca plugin check plugins/activity-preview --json
-orca plugin validate plugins/activity-preview --json
-npx -p typescript tsc -p plugins/activity-preview --noEmit
-orca plugin dev watch plugins/activity-preview --json   # needs your approval (trusted-worker)
-orca plugin shot local.activity-preview --editor plugins/activity-preview/samples/strict-v7.activity --json
+orca plugin test plugins/aibdd-activity-preview --json
+orca plugin check plugins/aibdd-activity-preview --json
+orca plugin validate plugins/aibdd-activity-preview --json
+npx -p typescript tsc -p plugins/aibdd-activity-preview --noEmit
+orca plugin dev watch plugins/aibdd-activity-preview --json   # needs your approval (trusted-worker)
+orca plugin shot local.aibdd-activity-preview --editor plugins/aibdd-activity-preview/samples/strict-v7.activity --json
 ```

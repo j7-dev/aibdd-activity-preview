@@ -227,14 +227,14 @@ document.body.append(bar, main)
 const prefs = {
   get(key: string, fallback: string) {
     try {
-      return localStorage.getItem(`activity-preview.${key}`) ?? fallback
+      return localStorage.getItem(`aibdd-activity-preview.${key}`) ?? fallback
     } catch {
       return fallback
     }
   },
   set(key: string, value: string) {
     try {
-      localStorage.setItem(`activity-preview.${key}`, value)
+      localStorage.setItem(`aibdd-activity-preview.${key}`, value)
     } catch {
       /* storage unavailable: keep it for this session only */
     }
@@ -327,7 +327,7 @@ function loadMermaid(): Promise<MermaidApi> {
       m.registerLayoutLoaders(elk.default)
       elkReady = true
     } catch (err) {
-      console.warn('activity-preview: ELK layout unavailable, using dagre', err)
+      console.warn('aibdd-activity-preview: ELK layout unavailable, using dagre', err)
     }
     return m
   })
@@ -440,7 +440,7 @@ async function render() {
     // Keep the last good diagram on screen and say what broke.
     errorBox.textContent = `無法繪製流程圖：${err instanceof Error ? err.message : String(err)}`
     errorBox.hidden = false
-    console.warn('activity-preview render failed', err)
+    console.warn('aibdd-activity-preview render failed', err)
   }
 }
 

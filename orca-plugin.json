@@ -3,13 +3,14 @@
   "manifestVersion": 2,
   "id": "activity-preview",
   "name": "Activity Preview",
-  "version": "0.1.0",
-  "description": "Shows AIBDD .activity files as a readable step flow diagram (read-only).",
+  "version": "0.3.0",
+  "description": "Shows AIBDD .activity files as a readable step flow diagram, and plays the flow step by step like a narrated video: plain-language lines from your own Claude Code or Codex, read aloud.",
   "engines": {
     "orca": ">=1.4.248"
   },
-  "execution": "sandboxed-ui",
+  "execution": "trusted-worker",
   "pluginApi": 1,
+  "main": "worker/main.ts",
   "contributes": {
     "customEditors": [
       {
@@ -20,5 +21,13 @@
         "frame": "isolated"
       }
     ]
-  }
+  },
+  "capabilities": [
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "agent:read"
+    }
+  ]
 }

@@ -15,8 +15,38 @@ export interface NoteEntry {
   line: number
 }
 
+export type GraphNodeKind = 'step' | 'card' | 'decision' | 'outcome' | 'outcome-bad' | 'outcome-ok' | 'start' | 'end' | 'bar' | 'missing'
+
+/** What a drawn node stands for, so the player can walk the flow and narrate it. */
+export interface GraphNode {
+  id: string
+  kind: GraphNodeKind
+  /** Plain text: the short title of a card, the question of a decision, the words of an outcome. */
+  text: string
+  actor?: string
+  /** The STEP id in the file (`1`, `2a`), for cards that are steps. */
+  stepId?: string
+  section?: string
+}
+
+export interface GraphEdge {
+  from: string
+  to: string
+  label?: string
+  dashed: boolean
+  /** Mermaid's id for the drawn edge: `L_<from>_<to>_<n>`, n counting repeats of the same pair. */
+  key: string
+}
+
+/** Nodes in drawing order, edges in drawing order. */
+export interface FlowGraph {
+  nodes: Map<string, GraphNode>
+  edges: GraphEdge[]
+}
+
 export interface MermaidResult {
   code: string
+  graph: FlowGraph
   notes: NoteEntry[]
   warnings: Warning[]
   /** Actor name → colour index, for the legend. */
@@ -153,7 +183,17 @@ export function toMermaid(activity: Activity, options: Direction | RenderOptions
   let counter = 0
   const newId = () => `n${++counter}`
   const addNode = (def: string) => sections[sections.length - 1].nodes.push(def)
+  const graph: FlowGraph = { nodes: new Map(), edges: [] }
+  const meta = (id: string, node: Omit<GraphNode, 'id' | 'section'>) => {
+    const section = sections[sections.length - 1].title ?? undefined
+    graph.nodes.set(id, { id, ...node, ...(section ? { section } : {}) })
+  }
+  const pairCount = new Map<string, number>()
   const edge = (from: string, to: string, label?: string, dashed = false) => {
+    const pair = `${from}_${to}`
+    const n = pairCount.get(pair) ?? 0
+    pairCount.set(pair, n + 1)
+    graph.edges.push({ from, to, ...(label ? { label } : {}), dashed, key: `L_${pair}_${n}` })
     const arrow = dashed ? '-.->' : '-->'
     edges.push(label ? `  ${from} ${arrow}|"${esc(label)}"| ${to}` : `  ${from} ${arrow} ${to}`)
   }
@@ -174,11 +214,14 @@ export function toMermaid(activity: Activity, options: Direction | RenderOptions
     return parts.join('')
   }
 
+  const cardTitle = (label: string | undefined, binding: string | undefined) => splitLabel(label ?? (binding ? stem(binding) : '')).title
+
   const stepNode = (step: StepItem): string => {
     const id = newId()
     if (!stepNodes.has(step.id)) stepNodes.set(step.id, id)
     const badge = /^[0-9]+/.exec(step.id)?.[0] ?? step.id
     addNode(`  ${id}("${card(badge, step.actor, step.label, step.binding, step.note)}"):::${actorClass(step.actor)}`)
+    meta(id, { kind: 'step', text: cardTitle(step.label, step.binding), ...(step.actor ? { actor: step.actor } : {}), stepId: step.id })
     if (step.note) notes.push({ where: `步驟 ${step.id}`, ...step.note, line: step.line })
     return id
   }
@@ -195,6 +238,7 @@ export function toMermaid(activity: Activity, options: Direction | RenderOptions
     const words = http ? (http[2] ?? HTTP_REASONS[http[1]]) : undefined
     const label = http ? `${span('code', http[1])}${words ? ` ${esc(words)}` : ''}` : esc(t)
     addNode(`  ${id}(["${label}"]):::${cls}`)
+    meta(id, { kind: cls as GraphNodeKind, text: http ? `${http[1]}${words ? ` ${words}` : ''}` : t })
     return { id, terminal: cls === 'outcome-bad' }
   }
 
@@ -209,6 +253,7 @@ export function toMermaid(activity: Activity, options: Direction | RenderOptions
         case 'initial': {
           const id = newId()
           addNode(`  ${id}(("開始")):::marker`)
+          meta(id, { kind: 'start', text: '開始' })
           connect(frontier, id)
           frontier = [{ from: id }]
           break
@@ -216,6 +261,7 @@ export function toMermaid(activity: Activity, options: Direction | RenderOptions
         case 'final': {
           const id = newId()
           addNode(`  ${id}((("結束"))):::marker`)
+          meta(id, { kind: 'end', text: '結束' })
           connect(frontier, id)
           frontier = []
           break
@@ -247,6 +293,7 @@ export function toMermaid(activity: Activity, options: Direction | RenderOptions
     } else {
       id = newId()
       addNode(`  ${id}{"${noteMark(d.note)}${esc(d.description ?? '?')}"}:::decision`)
+      meta(id, { kind: 'decision', text: d.description ?? '' })
       connect(frontier, id)
     }
     if (!decisionNodes.has(d.id)) decisionNodes.set(d.id, id)
@@ -268,6 +315,7 @@ export function toMermaid(activity: Activity, options: Direction | RenderOptions
       if (b.actor || b.binding) {
         const node = newId()
         addNode(`  ${node}("${card(undefined, b.actor, undefined, b.binding, b.note)}"):::${actorClass(b.actor)}`)
+        meta(node, { kind: 'card', text: cardTitle(undefined, b.binding), ...(b.actor ? { actor: b.actor } : {}) })
         connect(f, node)
         f = [{ from: node }]
       }
@@ -285,6 +333,7 @@ export function toMermaid(activity: Activity, options: Direction | RenderOptions
   const fork = (fk: ForkItem, frontier: FrontierEntry[]): FrontierEntry[] => {
     const forkId = newId()
     addNode(`  ${forkId}@{ shape: fork, label: " " }`)
+    meta(forkId, { kind: 'bar', text: '' })
     addNode(`  class ${forkId} bar`)
     connect(frontier, forkId)
     const ends: FrontierEntry[] = []
@@ -294,6 +343,7 @@ export function toMermaid(activity: Activity, options: Direction | RenderOptions
       if (p.actor || p.binding) {
         const node = newId()
         addNode(`  ${node}("${card(undefined, p.actor, undefined, p.binding, p.note)}"):::${actorClass(p.actor)}`)
+        meta(node, { kind: 'card', text: cardTitle(undefined, p.binding), ...(p.actor ? { actor: p.actor } : {}) })
         connect(f, node)
         f = [{ from: node }]
       }
@@ -301,6 +351,7 @@ export function toMermaid(activity: Activity, options: Direction | RenderOptions
     }
     const joinId = newId()
     addNode(`  ${joinId}@{ shape: fork, label: " " }`)
+    meta(joinId, { kind: 'bar', text: '' })
     addNode(`  class ${joinId} bar`)
     connect(ends, joinId)
     return [{ from: joinId }]
@@ -313,6 +364,7 @@ export function toMermaid(activity: Activity, options: Direction | RenderOptions
     if (!to) {
       to = newId()
       sections[0].nodes.push(`  ${to}("⚠ ${p.target.kind === 'step' ? 'STEP' : 'DECISION'} ${esc(p.target.id)} 不存在"):::missing`)
+      graph.nodes.set(to, { id: to, kind: 'missing', text: `${p.target.kind === 'step' ? 'STEP' : 'DECISION'} ${p.target.id} 不存在` })
       warnings.push({ line: p.line, message: `指向不存在的 ${p.target.kind === 'step' ? 'STEP' : 'DECISION'}:${p.target.id}` })
     }
     edge(p.from, to, p.label, p.dashed)
@@ -336,5 +388,5 @@ export function toMermaid(activity: Activity, options: Direction | RenderOptions
   for (const role of [...ACTOR_COLORS.map((_, i) => `a${i}`), 'sys', 'decision', 'outcome', 'outcome-bad', 'outcome-ok', 'marker', 'missing', 'bar']) {
     out.push(`  classDef ${role} stroke-width:1.5px`)
   }
-  return { code: out.join('\n'), notes, warnings, actorClasses }
+  return { code: out.join('\n'), graph, notes, warnings, actorClasses }
 }

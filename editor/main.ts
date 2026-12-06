@@ -2,7 +2,7 @@ import { parseActivity } from './parse'
 import { ACTOR_COLORS, toMermaid, type Direction, type MermaidResult } from './to-mermaid'
 import { start } from './sync'
 import { buildTour, type Narration, type Scene } from './tour'
-import { Speaker, VOICES } from './speech'
+import { Speaker, VOICES, describeProblem, type VoiceProblem } from './speech'
 import { Stage } from './stage'
 import { isStoryRecord, storyPrompt, storyStorageKey, type StoryRecord } from './story'
 import { isNarrationRecord, narrationPrompt, storageKey, type NarrationRecord } from './narrate'
@@ -152,6 +152,12 @@ style.textContent = `
   .status { font-size: 11.5px; color: var(--orca-muted-foreground, #999); margin-top: 6px; min-height: 0; }
   .status:empty { display: none; }
   .status.err { color: var(--orca-destructive, #f66); }
+  .voice-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 6px 10px; border-radius: 8px; font-size: 12.5px; line-height: 1.5;
+    color: var(--orca-foreground, #ddd); background: color-mix(in srgb, #f59e0b 14%, transparent); border: 1px solid color-mix(in srgb, #f59e0b 45%, transparent); }
+  .voice-notice .msg { flex: 1 1 260px; }
+  .voice-notice button { font-size: 12px; padding: 2px 10px; }
+  .voice-notice button.primary { font-weight: 700; }
+  .voice-notice button.close { padding: 2px 6px; opacity: .7; }
   .count { font-size: 11.5px; color: var(--orca-muted-foreground, #999); min-width: 52px; text-align: right; font-variant-numeric: tabular-nums; }
 `
 document.head.append(style)
@@ -525,7 +531,6 @@ const speaker = new Speaker()
 let voiceOn = prefs.get('voice', '1') === '1'
 speaker.voice = VOICES.some((v) => v.id === prefs.get('voiceName', '')) ? prefs.get('voiceName', '') : VOICES[0].id
 speaker.rate = speed
-let voiceWarned = false
 
 function syncVoiceUi() {
   btnVoice.textContent = voiceOn ? '🔊' : '🔇'
@@ -561,10 +566,6 @@ function schedule() {
   void speaker.speak(scene.caption).then((heard) => {
     if (tour !== t || t.index !== index || !t.playing) return
     syncVoiceUi()
-    if (!heard && speaker.workerError && !voiceWarned) {
-      voiceWarned = true
-      setStatus(`語音無法使用：${speaker.workerError}。先改用無聲播放。`, true)
-    }
     // Heard: a short beat to look at the diagram. Not heard: the rest of the reading time.
     t.timer = setTimeout(advance, heard ? 650 / speed : Math.max(0, duration(scene) - (Date.now() - started)))
   })
@@ -576,7 +577,7 @@ btnVoice.addEventListener('click', () => {
   voiceOn = !voiceOn
   prefs.set('voice', voiceOn ? '1' : '0')
   speaker.reset()
-  voiceWarned = false
+  clearVoiceNotice()
   syncVoiceUi()
   if (tour) show(tour.index, false)
 })
@@ -584,6 +585,8 @@ btnVoiceName.addEventListener('click', () => {
   const i = VOICES.findIndex((v) => v.id === speaker.voice)
   speaker.voice = VOICES[(i + 1) % VOICES.length].id
   prefs.set('voiceName', speaker.voice)
+  speaker.retry()
+  clearVoiceNotice()
   syncVoiceUi()
   if (tour) show(tour.index, false)
 })
@@ -809,6 +812,57 @@ async function writeStory(fresh: boolean) {
   }
 }
 
+// Every click or key press in the editor unlocks the voice for whatever plays later.
+document.addEventListener('pointerdown', () => speaker.unlock(), true)
+document.addEventListener('keydown', () => speaker.unlock(), true)
+/** A voice problem as a notice: what happened, and buttons that do something about it. */
+function voiceNotice(problem: VoiceProblem): HTMLElement {
+  const { text, actions } = describeProblem(problem)
+  const box = el('div', 'voice-notice')
+  box.setAttribute('role', 'status')
+  box.append(el('span', 'msg', `${problem.kind === 'fallback' ? '🔈' : '🔇'} ${text}`))
+  actions.forEach((a, i) => {
+    const b = el('button', i === 0 ? 'primary' : undefined, a.label)
+    b.addEventListener('click', () => {
+      if (a.action === 'female') {
+        speaker.voice = a.voice
+        prefs.set('voiceName', a.voice)
+        syncVoiceUi()
+      }
+      if (a.action !== 'resume') speaker.retry()
+      clearVoiceNotice()
+      replayScene()
+    })
+    box.append(b)
+  })
+  const close = el('button', 'close', '✕')
+  close.title = '關閉提示'
+  close.addEventListener('click', clearVoiceNotice)
+  box.append(close)
+  return box
+}
+
+function clearVoiceNotice() {
+  stage.voiceNote(null)
+  if (status.querySelector('.voice-notice')) setStatus('')
+}
+
+/** Plays the scene on screen again from its start, now with the voice. */
+function replayScene() {
+  if (animOpen) stage.resume()
+  else if (tour) {
+    tour.playing = true
+    show(tour.index, false)
+  }
+}
+
+speaker.onProblem = (problem) => {
+  if (animOpen) stage.voiceNote(voiceNotice(problem))
+  else if (tour) {
+    status.classList.remove('err')
+    status.replaceChildren(voiceNotice(problem))
+  }
+}
 btnAnim.addEventListener('click', () => (animOpen ? closeAnim() : void openAnim()))
 btnWrite.addEventListener('click', () => void writeStory(false))
 btnRewrite.addEventListener('click', () => void writeStory(true))

@@ -28,7 +28,7 @@ declare module 'orca' {
   interface PluginRequests {
     'narration.generate': { input: NarrationRequest; output: NarrationRecord }
     /** One caption read aloud: an mp3, base64. */
-    'speech.synthesize': { input: { text: string; voice: string }; output: { audio: string; mime: string; engine: string } }
+    'speech.synthesize': { input: { text: string; voice: string; force?: boolean }; output: { audio: string; mime: string; engine: string; voice: string } }
   }
 }
 

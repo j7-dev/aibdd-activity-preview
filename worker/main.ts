@@ -153,6 +153,10 @@ function findTts(): { cmd: string; pre: string[]; engine: string } | undefined {
 
 const STORY_LIMIT = 8 * 60_000
 
+/** Read with these when the chosen voice keeps refusing (same list as the editor's voices). */
+const VOICE_REST = 2 * 60_000
+const FALLBACK_VOICES = ['zh-TW-HsiaoChenNeural', 'zh-TW-HsiaoYuNeural', 'zh-TW-YunJheNeural']
+
 function alive(pid: number | undefined): boolean {
   if (!pid) return false
   try {
@@ -238,7 +242,63 @@ async function storyJob(orca: OrcaWorkerApi, input: { key: string; prompt: strin
 export default function activate(orca: OrcaWorkerApi) {
   orca.panels.handle('story.generate', (input) => storyJob(orca, input))
 
-  orca.panels.handle('speech.synthesize', async ({ text, voice }, { signal }) => {
+  orca.panels.handle('speech.synthesize', async (input, context) => {
+    try {
+      return await speakInTurn(input, context.signal)
+    } catch (err) {
+      orca.log(`speech failed (${input.text.length} chars): ${err instanceof Error ? err.message : String(err)}`)
+      throw err
+    }
+  })
+
+  // One line at a time: the service turns away bursts of parallel connections.
+  let queue: Promise<unknown> = Promise.resolve()
+  const resting = new Map<string, number>()
+  const speakInTurn = (input: { text: string; voice: string; force?: boolean }, signal: AbortSignal) => {
+    const turn = queue.then(() => speakWithRetry(input, signal))
+    queue = turn.catch(() => undefined)
+    return turn
+  }
+
+  /**
+   * The service now and then closes the connection before any audio (a busy voice, or too many
+   * requests from one address). Wait and try again; if the voice still will not answer, read the
+   * line in another voice rather than not at all (the answer says which voice it was).
+   */
+  const speakWithRetry = async (input: { text: string; voice: string; force?: boolean }, signal: AbortSignal) => {
+    if (input.force) resting.delete(input.voice)
+    // A voice that just refused is skipped for a while, so each line does not wait for it to fail.
+    const now = Date.now()
+    const voices = [input.voice, ...FALLBACK_VOICES.filter((v) => v !== input.voice)].filter((v) => (resting.get(v) ?? 0) < now)
+    let last: unknown
+    for (const [n, voice] of voices.entries()) {
+      for (const wait of n === 0 && voice === input.voice ? [0, 1000] : [0]) {
+        if (wait) await new Promise((r) => setTimeout(r, wait))
+        if (signal.aborted) throw last ?? new Error('aborted')
+        // A line normally takes 1–3 s; a refusing service can hang for 12 s before it says so.
+        const attempt = new AbortController()
+        const timer = setTimeout(() => attempt.abort(), 10_000)
+        const stop = () => attempt.abort()
+        signal.addEventListener('abort', stop)
+        try {
+          return await speak({ text: input.text, voice }, attempt.signal)
+        } catch (err) {
+          last = err
+          const message = err instanceof Error ? err.message : String(err)
+          if (signal.aborted) throw err
+          if (!attempt.signal.aborted && !/ConnectionClosed|NoAudioReceived|WSServerHandshakeError|Timeout|1006/i.test(message)) throw err
+        } finally {
+          clearTimeout(timer)
+          signal.removeEventListener('abort', stop)
+        }
+        orca.log(`speech: ${voice} did not answer${wait ? ' again' : ''}`)
+      }
+      resting.set(voice, Date.now() + VOICE_REST)
+    }
+    throw Object.assign(new Error('微軟語音服務暫時不接受連線（多半是短時間內請求太多），過幾分鐘再播放就好'), { code: 'unavailable', cause: last })
+  }
+
+  const speak = async ({ text, voice }: { text: string; voice: string }, signal: AbortSignal) => {
     const tts = findTts()
     if (!tts) {
       throw Object.assign(new Error('找不到 edge-tts；請安裝 uv（提供 uvx）或執行 pipx install edge-tts'), { code: 'not_found' })
@@ -251,11 +311,11 @@ export default function activate(orca: OrcaWorkerApi) {
       await run(tts.cmd, [...tts.pre, '--voice', voice, `--text=${text.slice(0, 600)}`, '--write-media', out], '', dir, signal)
       const audio = await readFile(out)
       if (!audio.length) throw new Error('edge-tts 沒有產生聲音')
-      return { audio: audio.toString('base64'), mime: 'audio/mpeg', engine: tts.engine }
+      return { audio: audio.toString('base64'), mime: 'audio/mpeg', engine: tts.engine, voice }
     } finally {
       await rm(dir, { recursive: true, force: true }).catch(() => {})
     }
-  })
+  }
 
   orca.panels.handle('narration.generate', async (input, { signal }) => {
     const { agent, cli } = await pickAgent(orca, input.agent)

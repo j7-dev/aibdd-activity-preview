@@ -48,6 +48,8 @@ const STYLE = `
   .stage-caption { padding: 10px 18px 6px; min-height: 58px; box-sizing: border-box; }
   .stage-caption .banner { display: inline-block; margin-bottom: 5px; padding: 1px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: #78350f; background: #fde68a; }
   .stage-caption .line { font-size: 19px; line-height: 1.5; font-weight: 600; }
+  .stage-caption .note { margin-top: 5px; }
+  .stage-caption .note:empty { display: none; }
   .stage-caption .step { font-size: 11.5px; color: var(--orca-muted-foreground, #999); margin-top: 3px; }
   .stage-controls { display: flex; align-items: center; gap: 6px; padding: 6px 14px 10px; }
   .stage-overlay { position: absolute; inset: 0 0 auto 0; height: calc(100% - 120px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; pointer-events: none; text-align: center; padding: 0 24px; }
@@ -102,6 +104,7 @@ export class Stage {
   private banner = html('span', 'banner')
   private line = html('div', 'line')
   private stepTag = html('div', 'step')
+  private note = html('div', 'note')
   private btnPrev = html('button', '', '⏮') as HTMLButtonElement
   private btnPause = html('button', '', '⏸') as HTMLButtonElement
   private btnNext = html('button', '', '⏭') as HTMLButtonElement
@@ -127,7 +130,7 @@ export class Stage {
       this.fx
     )
     const caption = html('div', 'stage-caption')
-    caption.append(this.banner, this.line, this.stepTag)
+    caption.append(this.banner, this.line, this.stepTag, this.note)
     this.track.append(this.fill)
     const controls = html('div', 'stage-controls')
     this.btnPrev.title = '上一幕（←）'
@@ -143,6 +146,11 @@ export class Stage {
       const r = this.track.getBoundingClientRect()
       this.go(Math.floor(((e.clientX - r.left) / r.width) * this.story.scenes.length))
     }
+  }
+
+  /** A problem with the voice, shown under the caption until it is dealt with or the next play. */
+  voiceNote(notice: Node | null) {
+    this.note.replaceChildren(...(notice ? [notice] : []))
   }
 
   get active() {
@@ -179,6 +187,7 @@ export class Stage {
 
   play(from = 0) {
     if (!this.story) return
+    this.note.replaceChildren()
     this.playing = true
     void this.run(from, from === 0)
   }
@@ -192,6 +201,7 @@ export class Stage {
 
   resume() {
     if (!this.story) return
+    this.note.replaceChildren()
     this.playing = true
     void this.run(this.index >= this.story.scenes.length - 1 && this.overlay.childElementCount ? 0 : this.index, false)
   }

@@ -3,7 +3,7 @@
   "manifestVersion": 2,
   "id": "aibdd-activity-preview",
   "name": "AIBDD Activity Preview",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Shows AIBDD .activity files as a readable step flow diagram, and plays the flow step by step like a narrated video: plain-language lines from your own Claude Code or Codex, read aloud.",
   "engines": {
     "orca": ">=1.4.248"

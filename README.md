@@ -59,6 +59,13 @@ Taiwanese Mandarin voices (曉臻、雲哲、曉雨). Speed 1.5× / 0.75× also 
 - Each mp3 is kept in the frame's IndexedDB, so a flow heard once replays with no request at all.
 - Without a worker or edge-tts, the frame's own speech voice is tried (often missing on Linux), and
   otherwise the player runs silently on reading time and says why.
+- The worker asks for one line at a time. A voice that does not answer (Microsoft's voices now and
+  then refuse for a few minutes) is tried twice, then the line is read by another voice, and that
+  voice is skipped for two minutes. A notice under the caption says what happened, in plain words,
+  with buttons to switch to a female voice or try again (or, if the browser blocked the sound, to
+  carry on with it).
+- Every click in the editor unlocks the sound, so a cartoon that starts a minute after its button
+  (while the storyboard is written) still plays with the voice.
 
 ## 🎬 動畫: the flow as an explainer cartoon
 

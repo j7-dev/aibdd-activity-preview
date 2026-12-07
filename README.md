@@ -1,5 +1,7 @@
 # AIBDD Activity Preview
 
+**English** | [繁體中文](README.zh-TW.md)
+
 Orca custom editor that shows AIBDD `.activity` files as a readable step flow diagram.
 Open a `.activity` file in Orca and switch to the **Activity Flow** tab next to Source.
 

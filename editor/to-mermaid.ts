@@ -1,4 +1,5 @@
 import type { Activity, DecisionItem, ForkItem, Item, Note, StepItem, Warning } from './parse'
+import type { FlowGraph, GraphNode, GraphNodeKind } from './graph'
 
 export type Direction = 'TD' | 'LR'
 
@@ -13,35 +14,6 @@ export interface NoteEntry {
   category: string
   text: string
   line: number
-}
-
-export type GraphNodeKind = 'step' | 'card' | 'decision' | 'outcome' | 'outcome-bad' | 'outcome-ok' | 'start' | 'end' | 'bar' | 'missing'
-
-/** What a drawn node stands for, so the player can walk the flow and narrate it. */
-export interface GraphNode {
-  id: string
-  kind: GraphNodeKind
-  /** Plain text: the short title of a card, the question of a decision, the words of an outcome. */
-  text: string
-  actor?: string
-  /** The STEP id in the file (`1`, `2a`), for cards that are steps. */
-  stepId?: string
-  section?: string
-}
-
-export interface GraphEdge {
-  from: string
-  to: string
-  label?: string
-  dashed: boolean
-  /** Mermaid's id for the drawn edge: `L_<from>_<to>_<n>`, n counting repeats of the same pair. */
-  key: string
-}
-
-/** Nodes in drawing order, edges in drawing order. */
-export interface FlowGraph {
-  nodes: Map<string, GraphNode>
-  edges: GraphEdge[]
 }
 
 export interface MermaidResult {
@@ -72,7 +44,9 @@ const HTTP_REASONS: Record<string, string> = {
   '503': 'Unavailable'
 }
 
-const NEGATIVE = /錯誤|失敗|拒絕|失效|不存在|無效|過期|封鎖|禁止|不足|逾時|invalid|error|denied|fail/i
+/** Words that make an outcome a failure (drawn red). Stricter than the player's branch words: an
+ *  outcome reads as a sentence, so a bare 不 or 否 in it says nothing. */
+const BAD_OUTCOME = /錯誤|失敗|拒絕|失效|不存在|無效|過期|封鎖|禁止|不足|逾時|invalid|error|denied|fail/i
 
 interface FrontierEntry {
   from: string
@@ -233,7 +207,7 @@ export function toMermaid(activity: Activity, options: Direction | RenderOptions
     // "403" or "403 目前不開放報名": an HTTP status, with the project's own words or the standard reason.
     const http = /^([1-5][0-9][0-9])(?:\s+(.+))?$/.exec(t)
     let cls = 'outcome'
-    if ((http && /^[45]/.test(http[1])) || NEGATIVE.test(t)) cls = 'outcome-bad'
+    if ((http && /^[45]/.test(http[1])) || BAD_OUTCOME.test(t)) cls = 'outcome-bad'
     else if (http && http[1].startsWith('2')) cls = 'outcome-ok'
     const words = http ? (http[2] ?? HTTP_REASONS[http[1]]) : undefined
     const label = http ? `${span('code', http[1])}${words ? ` ${esc(words)}` : ''}` : esc(t)

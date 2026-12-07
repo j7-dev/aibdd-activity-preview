@@ -2,6 +2,7 @@
 // bubbles, one scene at a time, in step with the voice. Everything is drawn here (art.ts) and moved
 // with the Web Animations API; the storyboard only says what happens, never how.
 import { CHECK, CROSS, figure, prop } from './art'
+import { el } from './ui/dom'
 import type { Speaker } from './speech'
 import type { CastMember, Story, StoryAction, StoryScene } from './story'
 
@@ -77,14 +78,6 @@ function chip(text: string, size = 13): SVGGElement {
   return g
 }
 
-/** Plain text into an element, never markup: the storyboard comes from a model. */
-function html(tag: string, cls: string, text?: string): HTMLElement {
-  const e = document.createElement(tag)
-  e.className = cls
-  if (text !== undefined) e.textContent = text
-  return e
-}
-
 interface Actor {
   member: CastMember
   x: number
@@ -94,23 +87,23 @@ interface Actor {
 }
 
 export class Stage {
-  readonly root = html('div', 'stage-view')
+  readonly root = el('div', 'stage-view')
   /** Buttons the editor adds (voice, rewrite, close) go here. */
-  readonly extra = html('span', '')
+  readonly extra = el('span')
   private svg = svgEl('svg', { class: 'stage', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'xMidYMid meet' })
   private castLayer = svgEl('g')
   private fx = svgEl('g')
-  private overlay = html('div', 'stage-overlay')
-  private banner = html('span', 'banner')
-  private line = html('div', 'line')
-  private stepTag = html('div', 'step')
-  private note = html('div', 'note')
-  private btnPrev = html('button', '', '⏮') as HTMLButtonElement
-  private btnPause = html('button', '', '⏸') as HTMLButtonElement
-  private btnNext = html('button', '', '⏭') as HTMLButtonElement
-  private track = html('div', 'track')
-  private fill = html('div', 'fill')
-  private count = html('span', 'count')
+  private overlay = el('div', 'stage-overlay')
+  private banner = el('span', 'banner')
+  private line = el('div', 'line')
+  private stepTag = el('div', 'step')
+  private note = el('div', 'note')
+  private btnPrev = el('button', undefined, '⏮')
+  private btnPause = el('button', undefined, '⏸')
+  private btnNext = el('button', undefined, '⏭')
+  private track = el('div', 'track')
+  private fill = el('div', 'fill')
+  private count = el('span', 'count')
   private actors = new Map<string, Actor>()
   /** What floats over each character (bubble, thinking icon, badge): one at a time. */
   private over = new Map<string, SVGGElement>()
@@ -129,10 +122,10 @@ export class Stage {
       this.castLayer,
       this.fx
     )
-    const caption = html('div', 'stage-caption')
+    const caption = el('div', 'stage-caption')
     caption.append(this.banner, this.line, this.stepTag, this.note)
     this.track.append(this.fill)
-    const controls = html('div', 'stage-controls')
+    const controls = el('div', 'stage-controls')
     this.btnPrev.title = '上一幕（←）'
     this.btnPause.title = '暫停 / 繼續（空白鍵）'
     this.btnNext.title = '下一幕（→）'
@@ -275,8 +268,8 @@ export class Stage {
     this.fx.replaceChildren()
     this.over.clear()
     if (intro) {
-      const h = html('h2', '', story.title)
-      const p = html('p', '', story.cast.map((c) => c.name).join('・'))
+      const h = el('h2', '', story.title)
+      const p = el('p', '', story.cast.map((c) => c.name).join('・'))
       this.overlay.append(h, p)
       this.line.textContent = ''
       this.banner.hidden = true
@@ -303,7 +296,7 @@ export class Stage {
     if (i + 1 < story.scenes.length) return void this.run(i + 1, false)
     this.playing = false
     this.sync()
-    this.overlay.append(html('h2', '', '完'), html('p', '', '按 ▶ 從頭再看一次'))
+    this.overlay.append(el('h2', '', '完'), el('p', '', '按 ▶ 從頭再看一次'))
   }
 
   private caption(scene: StoryScene) {
@@ -358,10 +351,10 @@ export class Stage {
         // Beside the character, towards the middle of the stage.
         const x = Math.max(130, Math.min(W - 130, actor.x + (actor.x < W / 2 ? 150 : -150)))
         const fo = svgEl('foreignObject', { x: -115, y: -66, width: 230, height: 132 })
-        const box = html('div', 'st-screen')
-        const top = html('div', 'top')
-        top.append(html('i', ''), html('i', ''), html('i', ''), document.createTextNode(a.title))
-        box.append(top, ...(a.lines ?? []).map((l) => html('div', 'row', l)))
+        const box = el('div', 'st-screen')
+        const top = el('div', 'top')
+        top.append(el('i', ''), el('i', ''), el('i', ''), document.createTextNode(a.title))
+        box.append(top, ...(a.lines ?? []).map((l) => el('div', 'row', l)))
         fo.append(box)
         const g = this.place(svgEl('g'), x, 110)
         const inner = svgEl('g', { class: 'spin' })
@@ -376,8 +369,8 @@ export class Stage {
         const actor = await this.ensure(a.who)
         if (!actor) return
         const fo = svgEl('foreignObject', { x: -120, y: -96, width: 240, height: 96 })
-        const box = html('div', 'st-bubble')
-        box.append(html('span', '', a.text))
+        const box = el('div', 'st-bubble')
+        box.append(el('span', '', a.text))
         fo.append(box)
         const g = this.placeOver(a.who, svgEl('g'), Math.max(130, Math.min(W - 130, actor.x)), GROUND - 160)
         const inner = svgEl('g', { class: 'fx-pop' })

@@ -1,38 +1,8 @@
 // Plain-language narration for the player, written once per flow by the LLM CLI the person already
 // uses (Claude Code or Codex), then kept in the plugin's storage keyed by a hash of the prompt.
 // Imported by the editor (to build the prompt and read the cache) and by the worker (to run the CLI).
-import type { FlowGraph } from './to-mermaid'
-
-export type NarrationAgent = 'claude' | 'codex'
-
-export interface NarrationRequest {
-  /** Storage key the answer is kept under: a hash of `prompt`. */
-  key: string
-  prompt: string
-  /** Node ids the answer may use; anything else in the answer is dropped. */
-  ids: string[]
-  /** Omit to let the worker pick: an agent running in Orca right now, else whichever CLI is installed. */
-  agent?: NarrationAgent
-}
-
-export interface NarrationRecord {
-  lines: Record<string, string>
-  agent: NarrationAgent
-  model: string
-  /** Tokens the call used, when the CLI reports them. */
-  tokens?: number
-  at: number
-}
-
-declare module 'orca' {
-  interface PluginRequests {
-    'narration.generate': { input: NarrationRequest; output: NarrationRecord }
-    /** One caption read aloud: an mp3, base64. */
-    'speech.synthesize': { input: { text: string; voice: string; force?: boolean }; output: { audio: string; mime: string; engine: string; voice: string } }
-  }
-}
-
-export const storageKey = (key: string) => `narration:${key}`
+import type { FlowGraph } from './graph'
+import { cell, extractJson } from './llm'
 
 /** The instructions; kept short, since they are sent with every call. */
 export const NARRATION_SYSTEM = [
@@ -64,7 +34,6 @@ export function narrationPrompt(graph: FlowGraph, title: string | undefined): { 
   }
   const ids: string[] = []
   const rows: string[] = []
-  const cell = (s: string) => s.replace(/[|\n]/g, ' ').trim()
   for (const n of graph.nodes.values()) {
     const kind = KIND_WORDS[n.kind]
     if (!kind || !n.text) continue
@@ -77,10 +46,7 @@ export function narrationPrompt(graph: FlowGraph, title: string | undefined): { 
 
 /** The JSON object out of a model's answer, keeping only known ids and short strings. */
 export function parseNarration(answer: string, ids: string[]): Record<string, string> {
-  const start = answer.indexOf('{')
-  const end = answer.lastIndexOf('}')
-  if (start < 0 || end <= start) throw new Error('回覆裡沒有 JSON 物件')
-  const raw = JSON.parse(answer.slice(start, end + 1)) as unknown
+  const raw = extractJson(answer)
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('回覆不是 JSON 物件')
   const allowed = new Set([...ids, '_intro'])
   const lines: Record<string, string> = {}
@@ -89,9 +55,4 @@ export function parseNarration(answer: string, ids: string[]): Record<string, st
   }
   if (!Object.keys(lines).length) throw new Error('回覆裡沒有可用的旁白')
   return lines
-}
-
-export function isNarrationRecord(value: unknown): value is NarrationRecord {
-  const v = value as NarrationRecord | null
-  return !!v && typeof v === 'object' && !!v.lines && typeof v.lines === 'object' && typeof v.agent === 'string'
 }

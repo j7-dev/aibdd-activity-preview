@@ -97,16 +97,24 @@ without either CLI, playback still works with the original captions.
 | Path | What |
 | --- | --- |
 | `editor/parse.ts` | `.activity` → syntax tree (never throws; bad lines become warnings) |
-| `editor/to-mermaid.ts` | tree → Mermaid flowchart text, notes, actor legend |
-| `editor/main.ts` | the editor UI (toolbar, pan/zoom, side panel, theme) |
+| `editor/graph.ts` | the flow graph model the player, narration and storyboard read |
+| `editor/to-mermaid.ts` | tree → flow graph, Mermaid flowchart text, notes, actor legend |
+| `editor/protocol.ts` | the editor ↔ worker contract: requests, saved records, storage keys, voices |
+| `editor/llm.ts` | shared by narration and storyboard: table cells, JSON out of an answer |
+| `editor/main.ts` | puts the editor together and switches views (diagram, source, cartoon) |
+| `editor/ui/` | the editor's pieces: `viewport` (pan/zoom), `player`, `voice`, `narration`, `anim-panel`, `side-panel`, `mermaid` (loader), `styles`, `prefs`, `dom` |
 | `editor/sync.ts` | reads the document from Orca (`orca.document.session()`, read-only) |
 | `editor/tour.ts` | flow graph → ordered scenes for the player |
-| `editor/narrate.ts` | narration prompt, answer parsing, the editor ↔ worker request type |
+| `editor/narrate.ts` | narration prompt and answer parsing |
 | `editor/story.ts` | storyboard format, scriptwriter prompt, validation |
 | `editor/stage.ts` | acts a storyboard out on an SVG stage |
 | `editor/art.ts` | the cartoon's characters and props (SVG) |
 | `editor/speech.ts` | reads captions aloud: worker mp3, IndexedDB cache, browser voice fallback |
-| `worker/main.ts` | runs `claude -p` / `codex exec` for narration and `edge-tts` for the voice |
+| `worker/main.ts` | registers the worker's three requests |
+| `worker/agents.ts` | one `AgentRunner` per LLM CLI (`claude -p`, `codex exec`); picks the one to use |
+| `worker/story-job.ts` | the storyboard as a detached background run that outlives a request |
+| `worker/speech.ts` | `edge-tts`, one line at a time, with retries and fallback voices |
+| `worker/process.ts` | finding and running CLIs |
 | `worker/node.d.ts` | the few Node types the worker uses, so no `node_modules` is needed |
 | `vendor/mermaid.min.js` | Mermaid 12.4.1, unmodified IIFE build (MIT, see `vendor/mermaid.LICENSE`) |
 | `vendor/elk/` | @mermaid-js/layout-elk 1.0.2 (MIT) with elkjs (EPL-2.0), see `vendor/elk/NOTICE` |

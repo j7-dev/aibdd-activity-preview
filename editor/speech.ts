@@ -2,11 +2,9 @@
 // frame plays it and keeps it in IndexedDB, so a flow heard once replays without asking again.
 // When the worker cannot speak, the frame's own speechSynthesis is tried (often silent on Linux).
 
-export const VOICES = [
-  { id: 'zh-TW-HsiaoChenNeural', label: '曉臻（女）' },
-  { id: 'zh-TW-YunJheNeural', label: '雲哲（男）' },
-  { id: 'zh-TW-HsiaoYuNeural', label: '曉雨（女）' }
-] as const
+import { VOICES } from './protocol'
+
+export { VOICES }
 
 export const voiceLabel = (id: string) => VOICES.find((v) => v.id === id)?.label ?? id
 const female = (id: string) => voiceLabel(id).includes('女')

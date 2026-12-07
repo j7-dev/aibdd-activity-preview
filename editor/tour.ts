@@ -1,4 +1,4 @@
-import type { FlowGraph, GraphEdge, GraphNode } from './to-mermaid'
+import type { FlowGraph, GraphEdge, GraphNode } from './graph'
 
 /** One beat of the playback: what is lit, what is framed, and the line shown under it. */
 export interface Scene {
@@ -26,9 +26,11 @@ export interface TourOptions {
   maxScenes?: number
 }
 
+// Words in a branch label (`是`, `否`, `未登入`): short conditions, so even a bare 不 or 否 counts.
+// Outcome text is judged separately (BAD_OUTCOME in to-mermaid.ts), with stricter words.
 const POSITIVE = /是|成功|通過|有效|正確|允許|存在|已登入|ok|yes|pass|valid|true/i
 const OTHERWISE = /^(否則|其他|其餘|其它|else|otherwise|default)/i
-const NEGATIVE = /否|不|未|失敗|錯|無效|拒|過期|逾時|超過|封鎖|停用|取消|no\b|fail|invalid|false|error/i
+const NEGATIVE_BRANCH = /否|不|未|失敗|錯|無效|拒|過期|逾時|超過|封鎖|停用|取消|no\b|fail|invalid|false|error/i
 
 /** Lower is more likely the main path: the happy branch, not an error, not a loop back. */
 function score(edge: GraphEdge, target: GraphNode | undefined): number {
@@ -38,7 +40,7 @@ function score(edge: GraphEdge, target: GraphNode | undefined): number {
   const label = edge.label ?? ''
   // "否則" / "其他情況" is the ordinary case, not a "no".
   if (OTHERWISE.test(label)) return s - 3
-  if (NEGATIVE.test(label)) s += 10
+  if (NEGATIVE_BRANCH.test(label)) s += 10
   if (POSITIVE.test(label)) s -= 5
   return s
 }

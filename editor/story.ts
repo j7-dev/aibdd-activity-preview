@@ -1,7 +1,8 @@
 // The cartoon version of a flow: an LLM adapts the flow into a storyboard in this small format, and
 // the editor's stage (stage.ts) acts it out with its own drawn characters and props. The LLM never
 // writes code; anything outside the format is dropped by validateStory.
-import type { FlowGraph } from './to-mermaid'
+import type { FlowGraph } from './graph'
+import { cell, extractJson } from './llm'
 
 export type CastKind = 'person' | 'system' | 'service' | 'bot'
 
@@ -39,27 +40,6 @@ export interface Story {
   scenes: StoryScene[]
 }
 
-export interface StoryRecord {
-  story: Story
-  agent: string
-  model: string
-  tokens?: number
-  at: number
-}
-
-declare module 'orca' {
-  interface PluginRequests {
-    /**
-     * Writes a storyboard in a process of its own (a minute or two, longer than a request may wait
-     * and than a worker is sure to live). Ask again until it answers `done`; the record is then in
-     * storage. `fresh` throws away a saved one and starts over.
-     */
-    'story.generate': { input: { key: string; prompt: string; ids: string[]; fresh?: boolean }; output: { status: 'running' | 'done' } }
-  }
-}
-
-export const storyStorageKey = (key: string) => `story:${key}`
-
 export const STORY_SYSTEM = `你是解說動畫的編劇兼分鏡師。使用者給你一個系統流程（節點表與連線），請改編成給完全不懂技術的人看的 2–4 分鐘動畫分鏡。
 規則：
 - 只能根據輸入的內容，不可以發明流程裡沒有的步驟或規則。可以用生活化比喻（例如 JWT → 通行證、資料庫 → 名冊）。
@@ -79,7 +59,6 @@ export const STORY_SYSTEM = `你是解說動畫的編劇兼分鏡師。使用者
 
 /** The flow for the scriptwriter: steps and results as a table, then the arrows between them. */
 export function storyPrompt(graph: FlowGraph, title: string | undefined): { prompt: string; ids: string[] } {
-  const cell = (s: string) => s.replace(/[|\n]/g, ' ').trim()
   const kinds: Partial<Record<string, string>> = {
     step: '步驟', card: '步驟', decision: '判斷', outcome: '結果', 'outcome-ok': '成功結果', 'outcome-bad': '失敗結果', end: '結束'
   }
@@ -196,13 +175,5 @@ export function validateStory(raw: unknown, ids: string[]): { story: Story; drop
 
 /** The JSON object in a model's answer. */
 export function parseStoryAnswer(answer: string, ids: string[]): { story: Story; dropped: number } {
-  const start = answer.indexOf('{')
-  const end = answer.lastIndexOf('}')
-  if (start < 0 || end <= start) throw new Error('回覆裡沒有 JSON 物件')
-  return validateStory(JSON.parse(answer.slice(start, end + 1)), ids)
-}
-
-export function isStoryRecord(v: unknown): v is StoryRecord {
-  const r = v as StoryRecord | null
-  return !!r && typeof r === 'object' && !!r.story && Array.isArray(r.story.scenes) && Array.isArray(r.story.cast)
+  return validateStory(extractJson(answer), ids)
 }

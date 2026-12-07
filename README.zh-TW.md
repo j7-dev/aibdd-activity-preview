@@ -93,16 +93,24 @@ worker 是唯一在 frame 之外執行程式碼的部分，因此本 plugin 為 
 | 路徑 | 內容 |
 | --- | --- |
 | `editor/parse.ts` | `.activity` → 語法樹（絕不丟出例外；錯誤的行變成警告） |
-| `editor/to-mermaid.ts` | 語法樹 → Mermaid flowchart 文字、註記、角色圖例 |
-| `editor/main.ts` | 編輯器 UI（工具列、平移縮放、側邊欄、主題） |
+| `editor/graph.ts` | 流程圖模型，播放器、旁白、分鏡都讀它 |
+| `editor/to-mermaid.ts` | 語法樹 → 流程圖模型、Mermaid flowchart 文字、註記、角色圖例 |
+| `editor/protocol.ts` | 編輯器 ↔ worker 的契約：請求、保存的紀錄、storage key、聲音清單 |
+| `editor/llm.ts` | 旁白與分鏡共用：表格欄位、從回答中取出 JSON |
+| `editor/main.ts` | 組裝編輯器、切換畫面（流程圖、原始碼、動畫） |
+| `editor/ui/` | 編輯器的各部件：`viewport`（平移縮放）、`player`、`voice`、`narration`、`anim-panel`、`side-panel`、`mermaid`（載入器）、`styles`、`prefs`、`dom` |
 | `editor/sync.ts` | 從 Orca 讀取文件（`orca.document.session()`，唯讀） |
 | `editor/tour.ts` | 流程圖 → 播放器用的有序場景 |
-| `editor/narrate.ts` | 旁白 prompt、回答解析、編輯器 ↔ worker 的請求型別 |
+| `editor/narrate.ts` | 旁白 prompt 與回答解析 |
 | `editor/story.ts` | 分鏡格式、編劇 prompt、驗證 |
 | `editor/stage.ts` | 在 SVG 舞台上演出分鏡 |
 | `editor/art.ts` | 卡通的角色與道具（SVG） |
 | `editor/speech.ts` | 朗讀字幕：worker mp3、IndexedDB 快取、瀏覽器語音備援 |
-| `worker/main.ts` | 為旁白執行 `claude -p` / `codex exec`，為語音執行 `edge-tts` |
+| `worker/main.ts` | 註冊 worker 的三個請求 |
+| `worker/agents.ts` | 每個 LLM CLI 一個 `AgentRunner`（`claude -p`、`codex exec`），並挑選要用哪個 |
+| `worker/story-job.ts` | 分鏡以背景程序執行，可以撐過單次請求的時限 |
+| `worker/speech.ts` | `edge-tts`，一次一句，含重試與備用聲音 |
+| `worker/process.ts` | 尋找與執行 CLI |
 | `worker/node.d.ts` | worker 用到的少數 Node 型別，因此不需要 `node_modules` |
 | `vendor/mermaid.min.js` | Mermaid 12.4.1，未修改的 IIFE build（MIT，見 `vendor/mermaid.LICENSE`） |
 | `vendor/elk/` | @mermaid-js/layout-elk 1.0.2（MIT）與 elkjs（EPL-2.0），見 `vendor/elk/NOTICE` |
